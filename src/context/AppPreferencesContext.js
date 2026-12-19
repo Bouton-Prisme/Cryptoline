@@ -43,12 +43,7 @@ const DEFAULT_ACCOUNT_SETTINGS = {
 
 export function AppPreferencesProvider({ children }) {
   const [selected, setSelected] = useStoredState("cryptoline-selected", "BTC");
-  const [holdings, setHoldings] = useStoredState("cryptoline-holdings", {
-    BTC: 0.45,
-    ETH: 3.5,
-    XMR: 18,
-    SOL: 20,
-  });
+  const [holdings, setHoldings] = useStoredState("cryptoline-holdings", {});
   const [watchlist, setWatchlist] = useStoredState("cryptoline-watchlist", ["BTC", "ETH"]);
   const [accountSettings, setAccountSettings] = useStoredState(
     "cryptoline-account-settings",

@@ -1,27 +1,11 @@
 import { getSubmittedTransaction, rememberTransaction } from "../lib/submittedTransactions";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
-export default function DcaPendingPanel({ authToken, walletAccount, sendSwapQuote, refreshWallet, refreshTick }) {
-  const [orders, setOrders] = useState([]);
+export default function DcaPendingPanel({ authToken, walletAccount, sendSwapQuote, refreshWallet, orders = [], status, error, onRefresh }) {
+  const [handledIds, setHandledIds] = useState([]);
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState("");
-  const [tick, setTick] = useState(0);
-  const refresh = useCallback(() => setTick(value => value + 1), []);
-
-  useEffect(() => {
-    setOrders([]);
-    setMessage("");
-    if (!authToken) return undefined;
-    const controller = new AbortController();
-    fetch("/api/dca-executions", { headers: { Authorization: `Bearer ${authToken}` }, signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Chargement des ordres en attente impossible.");
-        const payload = await response.json();
-        if (!controller.signal.aborted) setOrders(payload);
-      })
-      .catch(error => { if (!controller.signal.aborted) setMessage(error.message); });
-    return () => controller.abort();
-  }, [authToken, tick, refreshTick]);
+  const visibleOrders = orders.filter(order => !handledIds.includes(order.id));
 
   async function processOrder(order, cancel = false) {
     setBusy(order.id);
@@ -41,12 +25,13 @@ export default function DcaPendingPanel({ authToken, walletAccount, sendSwapQuot
         body: JSON.stringify(cancel && !txHash ? { status: "cancelled" } : { status: "submitted", tx_hash: txHash }),
       });
       if (!response.ok) throw new Error("Enregistrement du statut impossible.");
-      setOrders(current => current.filter(item => item.id !== order.id));
+      setHandledIds(current => [...current, order.id]);
+      onRefresh();
       setMessage(cancel ? "Ordre annule. Le plan pourra proposer une nouvelle tentative." : `Transaction envoyee : ${txHash}`);
       if (!cancel) refreshWallet();
     } catch (error) {
       setMessage(txHash ? `Transaction envoyee : ${txHash}. Statut non synchronise ; ne la renvoie pas.` : error.message);
-      if (txHash) setOrders(current => current.filter(item => item.id !== order.id));
+      if (txHash) onRefresh();
     } finally {
       setBusy(null);
     }
@@ -55,9 +40,11 @@ export default function DcaPendingPanel({ authToken, walletAccount, sendSwapQuot
   if (!authToken) return null;
   return <div className="dca-section">
     <h4>Ordres en attente de signature</h4>
-    <button type="button" className="ghost" disabled={Boolean(busy)} onClick={refresh}>Actualiser les ordres</button>
-    {orders.length === 0 && <p className="helper-text">Aucun ordre en attente. Les plans sont prepares par le serveur toutes les cinq minutes.</p>}
-    {orders.map(order => <div key={order.id} className="dca-summary">
+    <button type="button" className="ghost" disabled={Boolean(busy) || status === "loading"} onClick={onRefresh}>Actualiser les ordres</button>
+    {status === "loading" && <p role="status">Chargement des ordres…</p>}
+    {error && <p className="error-text" role="status">{error.message}</p>}
+    {status === "ready" && visibleOrders.length === 0 && <p className="helper-text">Aucun ordre en attente de signature.</p>}
+    {visibleOrders.map(order => <div key={order.id} className="dca-summary">
       <strong>{order.metadata?.targetSymbol || order.metadata?.buyToken || "Achat"}</strong>
       <p className="helper-text">Wallet : {order.account}</p>
       <button type="button" className="primary-action"

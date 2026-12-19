@@ -22,15 +22,34 @@ export default function AlertsPanel({
   handleDeleteAlert,
   formatConditionPreview,
 }) {
+  const recentEvents = [...(alertEvents || [])].sort((a, b) =>
+    (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+  const renderEvent = event => <div key={event.id} className="alert-item">
+    <strong>{event.label || `${event.symbol} : seuil atteint`}</strong>
+    <p>{event.symbol} · {event.created_at ? new Date(event.created_at).toLocaleString("fr-FR", {
+      hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short",
+    }) : "Date inconnue"}</p>
+    <div className="condition-chips">{(Array.isArray(event.conditions) ? event.conditions : []).map((condition, index) =>
+      <span className="condition-chip" key={index}>{formatConditionPreview(condition)}</span>)}</div>
+  </div>;
   return (
-    <article className="card alerts-panel">
+    <article className="card alerts-panel" id="alerts-panel">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Alertes</p>
-          <h3>Créer une alerte</h3>
+          <h3>Alertes récentes</h3>
         </div>
       </div>
 
+      {alertsError ? <p className="error-text" role="status">Chargement des alertes à vérifier.</p>
+        : isAlertsSyncing && !recentEvents.length ? <p role="status">Chargement des alertes…</p>
+          : !recentEvents.length && <p className="empty">Aucun déclenchement enregistré.</p>}
+      <div className="alerts-list recent-alerts">{recentEvents.slice(0, 3).map(renderEvent)}</div>
+      {recentEvents.length > 3 && <details className="alert-history"><summary>Voir les {recentEvents.length - 3} autres notifications</summary>
+        <div className="alerts-list">{recentEvents.slice(3).map(renderEvent)}</div>
+      </details>}
+
+      <details className="alert-composer" id="alert-composer">
+        <summary>+ Créer une alerte</summary>
       <div className="alert-form simplified">
         <label className="field-block">
           <span>Actif surveillé</span>
@@ -124,10 +143,11 @@ export default function AlertsPanel({
         </div>
       </div>
 
+      </details>
       <details className="technical-details">
-        <summary>Zone technique</summary>
+        <summary>Synchronisation et vérification</summary>
         <div className="technical-row">
-          <span>Supabase / Next API</span>
+
           {alertsError && (
             <span className="badge badge-danger" title={alertsError.message}>
               API alertes
@@ -153,6 +173,8 @@ export default function AlertsPanel({
         </div>
       </details>
 
+      <details className="alert-rules">
+        <summary>Gérer les règles ({alerts?.length || 0})</summary>
       <div className="alerts-list simplified">
         <h4>Alertes existantes</h4>
         {alerts?.length === 0 && (
@@ -215,42 +237,7 @@ export default function AlertsPanel({
         })}
       </div>
 
-      <div className="alerts-list simplified">
-        <h4>Notifications in-app</h4>
-        {alertEvents?.length === 0 && (
-          <p className="empty">Aucun declenchement enregistre.</p>
-        )}
-        {alertEvents?.slice(0, 5).map((event) => (
-          <div key={event.id} className="alert-item">
-            <div>
-              <strong>{event.label || `${event.symbol} alert`}</strong>
-              <p>
-                {event.symbol} / {event.status || "triggered"} /{" "}
-                {event.created_at
-                  ? new Date(event.created_at).toLocaleString("fr-FR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      day: "2-digit",
-                      month: "short",
-                    })
-                  : "Date inconnue"}
-              </p>
-            </div>
-            <div className="condition-chips">
-              {(Array.isArray(event.conditions) ? event.conditions : []).map(
-                (condition, index) => (
-                  <span
-                    key={`${event.id}-${condition.type}-${index}`}
-                    className="condition-chip"
-                  >
-                    {formatConditionPreview(condition)}
-                  </span>
-                ),
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+      </details>
     </article>
   );
 }

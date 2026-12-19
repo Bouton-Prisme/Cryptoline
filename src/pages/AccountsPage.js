@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import WalletBalancesPanel from "../components/WalletBalancesPanel";
+import { usePortfolioData } from "../context/PortfolioDataContext";
 import { useAuth } from "../context/AuthContext";
 import { useAppPreferences } from "../context/AppPreferencesContext";
 import { MARKET_UNIVERSE } from "../hooks/useMarketData";
@@ -90,23 +93,7 @@ const USAGE_GOAL_OPTIONS = [
   },
 ];
 
-const DEFAULT_ACCOUNT_SETTINGS = {
-  profileName: "",
-  email: "",
-  pushEnabled: false,
-  defaultWalletAddress: "",
-  defaultNetwork: "ethereum",
-  custodyProvider: "",
-  custodyAccountId: "",
-  custodyEndpoint: "",
-  alertsEndpoint: "",
-  supabaseUrl: "",
-  supabaseAlertsTable: "alerts",
-  dcaStable: "USDC",
-  dcaExecutionEndpoint: "",
-  dcaScheduleEndpoint: "",
-  riskProfile: "balanced",
-};
+
 
 function Field({ label, helper, children }) {
   return (
@@ -119,10 +106,12 @@ function Field({ label, helper, children }) {
 }
 
 export default function AccountsPage() {
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  const { custody: portfolioCustody } = usePortfolioData();
   const {
     accountSettings,
     updateAccountSettings,
-    setAccountSettings,
     holdings,
     watchlist,
   } = useAppPreferences();
@@ -198,6 +187,10 @@ export default function AccountsPage() {
     amount: "",
     costBasis: "",
   });
+  useEffect(() => {
+    const symbol = new URLSearchParams(search).get("actif");
+    if (MARKET_UNIVERSE[symbol]) setPositionDraft({ symbol, amount: "", costBasis: "" });
+  }, [search]);
 
   const configuredCount = useMemo(() => {
     return Object.entries(accountSettings).filter(([, value]) => {
@@ -276,7 +269,7 @@ export default function AccountsPage() {
         detail: watchlist.length ? `${watchlist.length} actif(s) suivi(s)` : "Suivre les actifs importants",
         complete: watchlist.length > 0,
         action: () => {
-          window.location.assign("/");
+          navigate("/");
         },
         cta: "Voir dashboard",
       },
@@ -286,7 +279,7 @@ export default function AccountsPage() {
         detail: alertCount ? `${alertCount} alerte(s)` : "Creer une alerte de prix ou risque",
         complete: alertCount > 0,
         action: () => {
-          window.location.assign("/");
+          navigate("/alertes?creer=1");
         },
         cta: "Creer alerte",
       },
@@ -435,12 +428,6 @@ export default function AccountsPage() {
     } catch (err) {
       setAuthMessage(err instanceof Error ? err.message : "Erreur de deconnexion.");
     }
-  };
-
-  const importCurrentWallet = () => {
-    const injectedAddress = window.ethereum?.selectedAddress;
-    if (!injectedAddress) return;
-    updateAccountSettings({ defaultWalletAddress: injectedAddress });
   };
 
   const buildAuthHeaders = (extra = {}) => ({
@@ -680,6 +667,7 @@ export default function AccountsPage() {
         costBasis: "",
       }));
       await loadCustodyPositions();
+      portfolioCustody.refresh();
     } catch (err) {
       setCustodyError(err instanceof Error ? err : new Error("Position save error"));
       setCustodyStatus("error");
@@ -766,10 +754,9 @@ export default function AccountsPage() {
       <section className="accounts-header">
         <div>
           <p className="eyebrow">Comptes</p>
-          <h2>Settings utilisateur</h2>
+          <h1>Comptes & wallets</h1>
           <p>
-            Ces informations pilotent les alertes, la synchro custodian, les
-            preferences wallet et les endpoints backend du dashboard.
+            Connecte tes wallets, importe tes soldes et gère tes préférences.
           </p>
         </div>
         <div className="account-summary">
@@ -778,6 +765,8 @@ export default function AccountsPage() {
           <span className="badge badge-muted">{watchlist.length} actifs suivis</span>
         </div>
       </section>
+
+      <WalletBalancesPanel onSaved={loadWallets} />
 
       <section className="wallet-overview-band">
         <button
@@ -891,7 +880,7 @@ export default function AccountsPage() {
           <div className="account-card-head">
             <div>
               <p className="eyebrow">Identite</p>
-              <h3>Auth Supabase et profil</h3>
+              <h3>Connexion et profil</h3>
             </div>
             <span className={`badge ${user ? "badge-success" : "badge-muted"}`}>
               {user ? "Connecte" : authStatus === "loading" ? "Verification..." : "Invite"}
@@ -1193,61 +1182,7 @@ export default function AccountsPage() {
           </div>
         </article>
 
-        <article className="card account-settings-card">
-          <div className="account-card-head">
-            <div>
-              <p className="eyebrow">Profil</p>
-              <h3>Contact et preferences</h3>
-            </div>
-            <span className="badge badge-muted">
-              {accountSettings.riskProfile || "balanced"}
-            </span>
-          </div>
 
-          <div className="account-form-grid">
-            <Field label="Nom du profil">
-              <input
-                value={accountSettings.profileName}
-                onChange={updateField("profileName")}
-                placeholder="Compte principal"
-              />
-            </Field>
-            <Field
-              label="Email alertes"
-              helper="Utilise uniquement si le canal email est active cote backend."
-            >
-              <input
-                type="email"
-                value={accountSettings.email}
-                onChange={updateField("email")}
-                placeholder="trader@example.com"
-              />
-            </Field>
-            <Field label="Profil de risque">
-              <select
-                value={accountSettings.riskProfile}
-                onChange={updateField("riskProfile")}
-              >
-                {RISK_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <label className="account-toggle">
-              <input
-                type="checkbox"
-                checked={accountSettings.pushEnabled}
-                onChange={updateField("pushEnabled")}
-              />
-              <span>
-                <strong>Notifications push</strong>
-                <small>Prepare le dashboard pour enregistrer un device/token push.</small>
-              </span>
-            </label>
-          </div>
-        </article>
 
         <article id="custody-positions" className="card account-settings-card account-settings-card-wide">
           <div className="account-card-head">
@@ -1358,42 +1293,7 @@ export default function AccountsPage() {
           </div>
         </article>
 
-        <article className="card account-settings-card">
-          <div className="account-card-head">
-            <div>
-              <p className="eyebrow">Wallet</p>
-              <h3>Adresse et reseau par defaut</h3>
-            </div>
-            <button type="button" className="ghost" onClick={importCurrentWallet}>
-              Importer wallet navigateur
-            </button>
-          </div>
 
-          <div className="account-form-grid">
-            <Field
-              label="Adresse wallet publique"
-              helper="Adresse publique uniquement. Ne jamais saisir de seed phrase ou cle privee."
-            >
-              <input
-                value={accountSettings.defaultWalletAddress}
-                onChange={updateField("defaultWalletAddress")}
-                placeholder="0x..."
-              />
-            </Field>
-            <Field label="Reseau par defaut">
-              <select
-                value={accountSettings.defaultNetwork}
-                onChange={updateField("defaultNetwork")}
-              >
-                {NETWORK_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        </article>
 
         <article className="card account-settings-card">
           <div className="account-card-head">
@@ -1431,82 +1331,12 @@ export default function AccountsPage() {
           </div>
         </article>
 
-        <article className="card account-settings-card">
-          <div className="account-card-head">
-            <div>
-              <p className="eyebrow">Alertes</p>
-              <h3>API et stockage</h3>
-            </div>
-          </div>
 
-          <div className="account-form-grid">
-            <Field label="Endpoint alertes">
-              <input
-                value={accountSettings.alertsEndpoint}
-                onChange={updateField("alertsEndpoint")}
-                placeholder="/api/alerts"
-              />
-            </Field>
-            <Field label="Supabase URL">
-              <input
-                value={accountSettings.supabaseUrl}
-                onChange={updateField("supabaseUrl")}
-                placeholder="https://project.supabase.co"
-              />
-            </Field>
-            <Field label="Table Supabase">
-              <input
-                value={accountSettings.supabaseAlertsTable}
-                onChange={updateField("supabaseAlertsTable")}
-                placeholder="alerts"
-              />
-            </Field>
-          </div>
-        </article>
 
-        <article className="card account-settings-card account-settings-card-wide">
-          <div className="account-card-head">
-            <div>
-              <p className="eyebrow">DCA</p>
-              <h3>Execution et planification</h3>
-            </div>
-          </div>
 
-          <div className="account-form-grid three-columns">
-            <Field label="Stable de base">
-              <input
-                value={accountSettings.dcaStable}
-                onChange={updateField("dcaStable")}
-                placeholder="USDC"
-              />
-            </Field>
-            <Field label="Endpoint execution">
-              <input
-                value={accountSettings.dcaExecutionEndpoint}
-                onChange={updateField("dcaExecutionEndpoint")}
-                placeholder="/api/execute-dca"
-              />
-            </Field>
-            <Field label="Endpoint planning">
-              <input
-                value={accountSettings.dcaScheduleEndpoint}
-                onChange={updateField("dcaScheduleEndpoint")}
-                placeholder="/api/dca-plans"
-              />
-            </Field>
-          </div>
-        </article>
       </section>
 
-      <section className="accounts-actions">
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => setAccountSettings(DEFAULT_ACCOUNT_SETTINGS)}
-        >
-          Reinitialiser les settings
-        </button>
-      </section>
+
 
       <div className="floating-wallet-cta">
         <button

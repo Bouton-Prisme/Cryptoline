@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const FALLBACK_ENDPOINT = process.env.REACT_APP_ALERTS_ENDPOINT || "/api/alerts";
 
@@ -33,9 +33,14 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
   const [events, setEvents] = useState([]);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
+  const [eventsError, setEventsError] = useState(null);
+  const [loadedScope, setLoadedScope] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const endpoint = endpointOverride || FALLBACK_ENDPOINT;
+  const scope = JSON.stringify([endpoint, userId, authToken, symbol]);
+  const latestScope = useRef(scope);
+  latestScope.current = scope;
 
   const eventsEndpoint = useMemo(() => {
     if (endpointOverride?.includes("/api/alerts")) {
@@ -97,6 +102,7 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
   }, [buildListUrl, headers, authToken, userId]);
 
   const fetchEvents = useCallback(async (signal) => {
+    setEventsError(null);
     if (!authToken || !userId) { setEvents([]); return; }
     try {
       const eventUrl = symbol
@@ -120,17 +126,18 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
       const payload = response.status === 204 ? [] : await response.json();
       if (!signal?.aborted) setEvents(Array.isArray(payload) ? payload : []);
     } catch (err) {
-      if (!signal?.aborted) console.error("[useAlerts] events fetch error", err);
+      if (!signal?.aborted) { setEventsError(err); console.error("[useAlerts] events fetch error", err); }
     }
   }, [eventsEndpoint, symbol, userId, authToken]);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoadedScope(scope);
     setAlerts([]); setEvents([]);
     fetchAlerts(controller.signal);
     fetchEvents(controller.signal);
     return () => controller.abort();
-  }, [fetchAlerts, fetchEvents, refreshTick]);
+  }, [fetchAlerts, fetchEvents, refreshTick, scope]);
 
   const createAlert = useCallback(
     async (payload) => {
@@ -158,6 +165,7 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
         } else if (result) {
           created = normalizeRecord(result);
         }
+        if (latestScope.current !== scope) return created;
         if (created) {
           setAlerts((prev) => [created, ...prev]);
         } else {
@@ -169,7 +177,7 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
         throw err instanceof Error ? err : new Error("Impossible de creer l'alerte");
       }
     },
-    [endpoint, headers, refresh, userId]
+    [endpoint, headers, refresh, userId, scope]
   );
 
   const deleteAlert = useCallback(
@@ -184,13 +192,13 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
         if (!response.ok && response.status !== 204) {
           throw new Error(`Alerts API ${response.status}`);
         }
-        setAlerts((prev) => prev.filter((item) => item.id !== id));
+        if (latestScope.current === scope) setAlerts((prev) => prev.filter((item) => item.id !== id));
       } catch (err) {
         console.error("[useAlerts] delete error", err);
         throw err instanceof Error ? err : new Error("Suppression impossible");
       }
     },
-    [endpoint, headers]
+    [endpoint, headers, scope]
   );
 
   const runCheck = useCallback(async () => {
@@ -207,10 +215,11 @@ export default function useAlerts({ symbol, endpoint: endpointOverride, userId, 
   }, [refresh, authToken]);
 
   return {
-    alerts,
-    events,
-    status,
-    error,
+    alerts: loadedScope === scope && authToken ? alerts : [],
+    events: loadedScope === scope && authToken ? events : [],
+    status: !authToken ? "idle" : loadedScope === scope ? status : "loading",
+    error: loadedScope === scope ? error : null,
+    eventsError: loadedScope === scope ? eventsError : null,
     refresh,
     createAlert,
     deleteAlert,

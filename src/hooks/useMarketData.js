@@ -158,6 +158,7 @@ export function useMarketData({
               symbol,
               name: apiEntry.name || meta.name || symbol,
               price: apiEntry.current_price ?? 0,
+              priceUpdatedAt: Date.parse(apiEntry.last_updated) || Date.now(),
               change24h:
                 apiEntry.price_change_percentage_24h_in_currency ??
                 apiEntry.price_change_percentage_24h ??
@@ -247,7 +248,7 @@ export function useMarketData({
           if (!update) return;
           if (update.type === "ticker") {
             setSnapshot(prev => prev.map(coin => coin.symbol !== update.symbol ? coin : {
-              ...coin, price: update.price,
+              ...coin, price: update.price, priceUpdatedAt: Date.now(),
               change24h: update.change24h ?? coin.change24h,
               volume24h: update.volume24h ?? coin.volume24h,
             }));

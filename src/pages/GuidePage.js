@@ -3,14 +3,14 @@ const GUIDE_SECTIONS = [
     title: "Premiere visite",
     items: [
       "Commence par le Dashboard pour voir les prix, les tendances et l'etat global du marche crypto.",
-      "Choisis un actif comme BTC, ETH ou SOL dans le selecteur pour adapter les graphiques et les informations.",
+      "Choisis un actif comme BTC, ETH ou SOL dans le sélecteur pour ouvrir son détail, son graphique de prix et ses informations.",
       "Ajoute les actifs que tu suis souvent a la watchlist pour les retrouver plus vite.",
     ],
   },
   {
     title: "Connecter son portefeuille",
     items: [
-      "Va dans Comptes pour renseigner ton adresse wallet publique ou connecter ton wallet depuis le dashboard.",
+      "Va dans Comptes pour connecter ton wallet, renseigner une adresse publique ou importer tes soldes.",
       "Une fois connecte, CryptoLine peut afficher certains soldes disponibles sur les reseaux supportes.",
       "Tu peux aussi ajouter manuellement des positions conservees ailleurs, par exemple sur un exchange.",
     ],
@@ -18,25 +18,35 @@ const GUIDE_SECTIONS = [
   {
     title: "Comprendre les cartes",
     items: [
-      "La grande carte principale montre le prix, la variation et le graphique de l'actif selectionne.",
-      "Le portefeuille resume la valeur estimee de tes positions et leur repartition.",
-      "Les blocs de contexte marche donnent une lecture rapide du sentiment, de la dominance et de l'activite futures.",
+      "Le portefeuille occupe le centre du dashboard : valeur estimée, positions et répartition.",
+      "La watchlist en haut ouvre le détail de chaque actif. Son étoile permet de l’ajouter ou de le retirer des favoris.",
+      "Le graphique principal suit la valeur globale du portefeuille. Son historique commence sur cet appareil et se remplit pendant l’utilisation ; aucune valeur passée n’est inventée.",
+      "La page Portefeuille permet de rechercher et trier les positions, puis d’accéder à leur gestion dans Comptes.",
+      "Le contexte marché et deux actualités résument l’essentiel en bas de page. La page Marché donne accès aux détails et aux autres publications.",
     ],
   },
   {
     title: "Recevoir des alertes",
     items: [
-      "Dans le panneau Alertes, choisis un actif puis active une condition simple comme un prix a atteindre.",
+      "Depuis Mes outils, le détail d’une crypto ou la page Alertes, ouvre Créer une alerte puis choisis l’actif et les conditions.",
       "Tu peux combiner plusieurs signaux, par exemple prix, volume ou baisse depuis le dernier plus haut.",
-      "Quand une condition est atteinte, le declenchement apparait dans les notifications in-app.",
+      "Retrouve les déclenchements dans Alertes. Tu peux créer une copie d’une règle avec de nouveaux seuils, puis supprimer l’ancienne si nécessaire.",
     ],
   },
   {
     title: "DCA",
     items: [
       "Le DCA sert a investir progressivement un montant fixe au lieu d'acheter en une seule fois.",
-      "Choisis l'actif, le montant, la frequence, la duree et la tolerance de slippage.",
+      "Dans Stratégies, retrouve tes plans et les ordres à signer, puis configure l’actif, le montant, la fréquence et la durée.",
       "Si tu executes un ordre, ton wallet te demandera toujours de confirmer avant toute transaction.",
+    ],
+  },
+  {
+    title: "Achat ponctuel et préférences",
+    items: [
+      "Achat ponctuel prépare une seule transaction, sans calendrier DCA. Vérifie le devis et l’actif reçu avant de confirmer dans ton wallet.",
+      "Les achats sont limités aux paires et réseaux pris en charge. Pour BTC, le jeton reçu peut être WBTC ; cette différence est indiquée avant signature.",
+      "Les préférences locales et les réglages avancés se trouvent dans Paramètres. Les comptes, wallets et soldes restent dans Comptes.",
     ],
   },
   {

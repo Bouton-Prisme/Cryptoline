@@ -37,6 +37,7 @@ const {
 const { fetchDcaQuote, issueQuote, verifyQuote } = require("./zeroX");
 const { getResearchFeed } = require("./researchFeed");
 const { getMacroSignals } = require("./macroSignals");
+const { getMarketChart } = require("./marketChart");
 const { encryptSecret, redactConnection } = require("./secretVault");
 
 const app = express();
@@ -161,6 +162,11 @@ app.get(
     res.json(signals);
   }),
 );
+
+app.get("/api/market-chart", asyncRoute(async (req, res) => {
+  const chart = await getMarketChart({ symbol: req.query.symbol, days: req.query.days });
+  res.json(chart);
+}));
 
 // Every route below this boundary requires a verified Supabase session.
 app.use("/api", asyncRoute(async (req, res, next) => {
